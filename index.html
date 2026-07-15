@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>MCG — On-Course Delivery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#fff}
+  body{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+  button,input,select,textarea{font-family:inherit}
+  ::-webkit-scrollbar{display:none}
+  #boot{color:#B8943E;font-family:'Playfair Display',Georgia,serif;text-align:center;padding:80px 24px;font-size:15px;background:#1B3A2D;min-height:100vh}
+  #boot .lg{font-size:34px;font-weight:800;margin-bottom:10px}
+  #boot .sm{font-family:'Inter',system-ui,sans-serif;font-size:13px;color:rgba(255,255,255,0.5);margin-top:8px}
+</style>
+</head>
+<body>
+<div id="root"><div id="boot"><div class="lg">&#9971; MCG</div><div class="sm">Loading&hellip;</div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script>
+window.addEventListener('load',function(){
+  setTimeout(function(){
+    var b=document.getElementById('boot');
+    if(b && (!window.React||!window.ReactDOM)){
+      b.innerHTML='<div class="lg">&#9971; MCG</div><div class="sm">Could not load. Check your connection and refresh.</div>';
+    }
+  },5000);
+});
+</script>
+<script>
+try {
+const { useState, useEffect } = React;
+
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  MCG — On-Course Delivery
+//  Live demo: real sign-in, shared state across Customer / Server / Admin
+// ═══════════════════════════════════════════════════════════════════════
+// ── ACCOUNTS ──────────────────────────────────────────────────────────
+const ACCOUNTS = [
+    { id: "u1", role: "customer", name: "Alex Rivera", email: "alex@mcg.com", password: "golf", dob: "1994-07-15", memberSince: "Jun 2025" },
+    { id: "u2", role: "worker", name: "Jordan Lee", email: "jordan@mcg.com", password: "serve", dob: "1998-03-22", memberSince: "Jan 2026" },
+    { id: "u3", role: "admin", name: "Taylor Brooks", email: "taylor@mcg.com", password: "admin", dob: "1985-11-08", memberSince: "Mar 2024" },
+];
+const COURSE = { name: "Pebble Beach Golf Links", location: "Pebble Beach, CA", holes: 18, par: 72 };
+const ALCOHOL = ["Draft Beer", "Bloody Mary", "Wine Spritzer"];
+const isAlc = (n) => ALCOHOL.some(a => n.includes(a));
+const SEED_MENU = [
+    { id: 1, cat: "Snacks", name: "Trail Mix", desc: "House-blend nuts & dried fruit", price: 5.00, cost: 1.50, active: true },
+    { id: 2, cat: "Snacks", name: "Granola Bar", desc: "Oat & honey, individually wrapped", price: 3.50, cost: 0.80, active: true },
+    { id: 3, cat: "Snacks", name: "Chips & Salsa", desc: "Tortilla chips, fresh pico", price: 7.00, cost: 2.00, active: true },
+    { id: 4, cat: "Mains", name: "Grilled Chicken Wrap", desc: "Romaine, cheddar, ranch", price: 14.00, cost: 5.50, active: true },
+    { id: 5, cat: "Mains", name: "Club Sandwich", desc: "Turkey, bacon, avocado, toasted", price: 15.50, cost: 6.00, active: true },
+    { id: 6, cat: "Mains", name: "Hot Dog", desc: "All-beef frank, classic toppings", price: 8.00, cost: 2.50, active: true },
+    { id: 7, cat: "Drinks", name: "Bottled Water", desc: "16 oz", price: 2.50, cost: 0.40, active: true },
+    { id: 8, cat: "Drinks", name: "Gatorade", desc: "Lemon-lime or fruit punch", price: 4.00, cost: 1.00, active: true },
+    { id: 9, cat: "Drinks", name: "Draft Beer", desc: "Domestic, 16 oz", price: 7.50, cost: 2.00, active: true },
+    { id: 10, cat: "Drinks", name: "Bloody Mary", desc: "House mix, celery garnish", price: 11.00, cost: 3.50, active: true },
+];
+const SEED_STOCK = {
+    1: { stock: 42, low: 10, unit: "bags" }, 2: { stock: 8, low: 15, unit: "bars" },
+    3: { stock: 27, low: 10, unit: "packs" }, 4: { stock: 14, low: 10, unit: "wraps" },
+    5: { stock: 6, low: 8, unit: "sandwiches" }, 6: { stock: 3, low: 10, unit: "dogs" },
+    7: { stock: 120, low: 20, unit: "bottles" }, 8: { stock: 55, low: 15, unit: "bottles" },
+    9: { stock: 9, low: 6, unit: "pours" }, 10: { stock: 12, low: 5, unit: "pours" },
+};
+const SEED_ORDERS = [
+    { id: "MCG-1041", customer: "James Hartwell", customerId: "x1", hole: 7, placedAt: Date.now() - 1000 * 60 * 22, status: "delivered",
+        items: [{ id: 5, name: "Club Sandwich", qty: 1, price: 15.50 }, { id: 9, name: "Draft Beer", qty: 1, price: 7.50 }],
+        note: "", needsId: true, idVerified: true, verifiedBy: "Jordan Lee", tip: 4.00 },
+    { id: "MCG-1042", customer: "Priya Nair", customerId: "x2", hole: 14, placedAt: Date.now() - 1000 * 60 * 6, status: "in-progress",
+        items: [{ id: 4, name: "Grilled Chicken Wrap", qty: 1, price: 14.00 }, { id: 7, name: "Bottled Water", qty: 2, price: 2.50 }],
+        note: "No onions", needsId: false, idVerified: false, verifiedBy: null, tip: 0 },
+];
+// ── HELPERS ───────────────────────────────────────────────────────────
+const money = (n) => "$" + n.toFixed(2);
+const minsAgo = (ts) => Math.floor((Date.now() - ts) / 60000);
+const orderSub = (o) => o.items.reduce((s, i) => s + i.price * i.qty, 0);
+const orderTotal = (o) => orderSub(o) * 1.08 + (o.tip || 0);
+function ageFrom(dobIso) {
+    const d = new Date(dobIso);
+    const t = new Date();
+    return t.getFullYear() - d.getFullYear() - (t < new Date(t.getFullYear(), d.getMonth(), d.getDate()) ? 1 : 0);
+}
+function fmtDob(raw) {
+    const d = raw.replace(/\D/g, "").slice(0, 8);
+    if (d.length <= 2)
+        return d;
+    if (d.length <= 4)
+        return d.slice(0, 2) + "/" + d.slice(2);
+    return d.slice(0, 2) + "/" + d.slice(2, 4) + "/" + d.slice(4);
+}
+function over21(mmddyyyy) {
+    const p = mmddyyyy.split("/");
+    if (p.length !== 3)
+        return false;
+    const [m, dd, y] = p.map(Number);
+    if (!m || !dd || !y || y < 1900)
+        return false;
+    const d = new Date(y, m - 1, dd);
+    if (isNaN(d))
+        return false;
+    const t = new Date();
+    const a = t.getFullYear() - d.getFullYear() - (t < new Date(t.getFullYear(), d.getMonth(), d.getDate()) ? 1 : 0);
+    return a >= 21;
+}
+// ── THEME ─────────────────────────────────────────────────────────────
+const T = {
+    brand: "#1B3A2D", gold: "#B8943E", goldSoft: "rgba(184,148,62,0.10)",
+    bg: "#FFFFFF", surf: "#F6F8F6", surf2: "#EEF2EE", line: "#DCE4DD",
+    text: "#16241A", mute: "#69806D",
+    ok: "#2D7A4F", okBg: "rgba(45,122,79,0.10)",
+    warn: "#C0692B", warnBg: "rgba(192,105,43,0.10)",
+    bad: "#C0392B", badBg: "rgba(192,57,43,0.08)",
+    info: "#2563EB", infoBg: "rgba(37,99,235,0.08)",
+};
+const SANS = "'Inter',system-ui,sans-serif";
+const SERIF = "'Playfair Display',Georgia,serif";
+// ── SHARED CHROME ─────────────────────────────────────────────────────
+function Header({ user, onSignIn, onSignOut }) {
+    const label = !user ? "Guest"
+        : user.role === "customer" ? "Customer"
+            : user.role === "worker" ? "Server" : "Admin";
+    return (React.createElement("div", { style: { background: T.brand, padding: "14px 18px", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 0, zIndex: 100 } },
+        React.createElement("div", null,
+            React.createElement("div", { style: { fontFamily: SERIF, color: T.gold, fontSize: 19, fontWeight: 800, letterSpacing: "0.01em" } }, "\u26F3 MCG"),
+            React.createElement("div", { style: { fontSize: 9, color: "rgba(255,255,255,0.45)", letterSpacing: "0.14em", textTransform: "uppercase", marginTop: 1 } }, "On-Course Delivery")),
+        React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 9 } }, user ? (React.createElement(React.Fragment, null,
+            React.createElement("div", { style: { textAlign: "right" } },
+                React.createElement("div", { style: { fontSize: 12, color: "#fff", fontWeight: 600 } }, user.name),
+                React.createElement("div", { style: { fontSize: 10, color: "rgba(255,255,255,0.5)" } }, label)),
+            React.createElement("button", { onClick: onSignOut, style: { background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", borderRadius: 8, padding: "6px 11px", color: "#fff", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: SANS, whiteSpace: "nowrap" } }, "Sign out"))) : (React.createElement(React.Fragment, null,
+            React.createElement("div", { style: { fontSize: 11, color: "rgba(255,255,255,0.45)", fontWeight: 500 } }, "Browsing as guest"),
+            React.createElement("button", { onClick: onSignIn, style: { background: T.gold, border: "none", borderRadius: 8, padding: "8px 15px", color: "#fff", fontSize: 12, fontWeight: 800, cursor: "pointer", fontFamily: SANS, whiteSpace: "nowrap" } }, "Sign in"))))));
+}
+function Nav({ tabs, tab, setTab }) {
+    return (React.createElement("div", { style: { position: "fixed", bottom: 0, left: "50%", transform: "translateX(-50%)", width: "100%", maxWidth: 440, background: "#fff", borderTop: "1px solid " + T.line, display: "flex", zIndex: 200 } }, tabs.map(t => {
+        const on = tab === t.id;
+        return (React.createElement("button", { key: t.id, onClick: () => setTab(t.id), style: { flex: 1, background: "transparent", border: "none", borderTop: on ? "2px solid " + T.brand : "2px solid transparent", padding: "12px 0 16px", cursor: "pointer" } },
+            React.createElement("div", { style: { fontSize: 11, fontWeight: on ? 700 : 500, color: on ? T.brand : T.mute, letterSpacing: "0.03em" } }, t.label),
+            t.badge > 0 && (React.createElement("div", { style: { position: "absolute", marginTop: -30, marginLeft: 22, background: T.bad, color: "#fff", borderRadius: 10, minWidth: 16, height: 16, fontSize: 10, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "0 4px" } }, t.badge))));
+    })));
+}
+function GuestPrompt({ onSignIn, text }) {
+    return (React.createElement("div", { style: { background: T.surf, border: "1px solid " + T.line, borderRadius: 15, padding: "26px 22px", textAlign: "center", marginTop: 8 } },
+        React.createElement("div", { style: { width: 46, height: 46, borderRadius: "50%", background: T.goldSoft, border: "2px solid " + T.gold, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 14px" } },
+            React.createElement("svg", { width: "20", height: "20", viewBox: "0 0 24 24", fill: "none", stroke: T.gold, strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" },
+                React.createElement("path", { d: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" }),
+                React.createElement("circle", { cx: "12", cy: "7", r: "4" }))),
+        React.createElement("div", { style: { fontFamily: SERIF, fontSize: 18, fontWeight: 800, color: T.text, marginBottom: 7 } }, "You're browsing as a guest"),
+        React.createElement("div", { style: { fontSize: 13, color: T.mute, lineHeight: 1.6, marginBottom: 20, maxWidth: 290, margin: "0 auto 20px" } }, text),
+        React.createElement("button", { onClick: onSignIn, style: { background: T.gold, border: "none", borderRadius: 12, padding: "13px 30px", color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: SANS } }, "Sign in")));
+}
+function Toast({ toast }) {
+    if (!toast)
+        return null;
+    const bg = toast.kind === "bad" ? T.bad : toast.kind === "info" ? T.info : T.ok;
+    return (React.createElement("div", { style: { position: "fixed", bottom: 88, left: "50%", transform: "translateX(-50%)", background: bg, color: "#fff", fontWeight: 700, fontSize: 13, padding: "10px 20px", borderRadius: 24, zIndex: 900, whiteSpace: "nowrap", boxShadow: "0 4px 16px rgba(0,0,0,0.2)", fontFamily: SANS } }, toast.msg));
+}
+// ═══════════════════════════════════════════════════════════════════════
+//  CUSTOMER
+// ═══════════════════════════════════════════════════════════════════════
+function CustomerApp({ store, user, onSignIn, onSignOut }) {
+    const [tab, setTab] = useState("order");
+    const [hole, setHole] = useState(null);
+    const [cat, setCat] = useState("All");
+    const [cart, setCart] = useState({});
+    const [note, setNote] = useState("");
+    const [screen, setScreen] = useState("menu"); // menu | cart | hole | done
+    const [lastOrder, setLastOrder] = useState(null);
+    const guest = !user;
+    const age = guest ? null : ageFrom(user.dob);
+    const canDrink = !guest && age >= 21;
+    const menu = store.menu.filter(m => m.active);
+    const cats = ["All", "Snacks", "Mains", "Drinks"];
+    const shown = cat === "All" ? menu : menu.filter(m => m.cat === cat);
+    const lines = Object.entries(cart).map(([id, q]) => {
+        const m = store.menu.find(x => x.id === Number(id));
+        return m ? { ...m, qty: q } : null;
+    }).filter(Boolean).filter(l => l.qty > 0);
+    const count = lines.reduce((s, l) => s + l.qty, 0);
+    const sub = lines.reduce((s, l) => s + l.price * l.qty, 0);
+    const tax = sub * 0.08;
+    const myOrders = guest ? [] : store.orders.filter(o => o.customerId === user.id).sort((a, b) => b.placedAt - a.placedAt);
+    const bump = (id, d) => {
+        const m = store.menu.find(x => x.id === id);
+        if (m && isAlc(m.name) && guest) {
+            store.toast("Sign in to order alcohol", "info");
+            onSignIn();
+            return;
+        }
+        if (m && isAlc(m.name) && !canDrink) {
+            store.toast("You must be 21+ to order alcohol", "bad");
+            return;
+        }
+        setCart(p => {
+            const n = { ...p };
+            n[id] = Math.max(0, (n[id] || 0) + d);
+            if (!n[id])
+                delete n[id];
+            return n;
+        });
+    };
+    const place = () => {
+        if (guest) {
+            store.toast("Sign in to place your order", "info");
+            onSignIn();
+            return;
+        }
+        const items = lines.map(l => ({ id: l.id, name: l.name, qty: l.qty, price: l.price }));
+        const o = store.placeOrder({ customer: user.name, customerId: user.id, hole, items, note });
+        setLastOrder(o);
+        setCart({});
+        setNote("");
+        setScreen("done");
+    };
+    const S = {
+        page: { fontFamily: SANS, background: T.bg, minHeight: "100vh", maxWidth: 440, margin: "0 auto", paddingBottom: 90 },
+        sec: { padding: "20px 18px 0" },
+        h1: { fontFamily: SERIF, fontSize: 22, fontWeight: 800, color: T.text, marginBottom: 4 },
+        sub: { fontSize: 13, color: T.mute, marginBottom: 18 },
+        card: { background: "#fff", border: "1px solid " + T.line, borderRadius: 14, padding: "14px 16px", marginBottom: 10 },
+        chip: (on) => ({ background: on ? T.brand : "#fff", color: on ? "#fff" : T.text, border: "1px solid " + (on ? T.brand : T.line), borderRadius: 20, padding: "7px 15px", fontSize: 13, fontWeight: on ? 700 : 500, cursor: "pointer", whiteSpace: "nowrap" }),
+        qty: (fill) => ({ width: 32, height: 32, borderRadius: "50%", border: "2px solid " + T.brand, background: fill ? T.brand : "transparent", color: fill ? "#fff" : T.brand, fontSize: 18, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }),
+        cta: { background: T.gold, border: "none", borderRadius: 13, padding: "15px", width: "100%", color: "#fff", fontWeight: 800, fontSize: 15, cursor: "pointer", fontFamily: SANS },
+    };
+    // ORDER FLOW — menu -> cart -> hole -> done
+    const renderOrder = () => {
+        // 1. MENU (landing screen)
+        if (screen === "menu")
+            return (React.createElement("div", null,
+                React.createElement("div", { style: S.sec },
+                    React.createElement("div", { style: S.h1 }, "Menu"),
+                    React.createElement("div", { style: S.sub },
+                        COURSE.name,
+                        " \u00B7 delivered to your hole")),
+                React.createElement("div", { style: { display: "flex", gap: 8, padding: "0 18px 14px", overflowX: "auto" } }, cats.map(c => React.createElement("button", { key: c, onClick: () => setCat(c), style: S.chip(cat === c) }, c))),
+                React.createElement("div", { style: { padding: "0 18px" } }, shown.map(m => {
+                    const q = cart[m.id] || 0;
+                    const locked = isAlc(m.name) && !canDrink;
+                    const lockMsg = guest ? "Sign in to order alcohol" : "Requires 21+ account";
+                    return (React.createElement("div", { key: m.id, style: { ...S.card, opacity: locked ? 0.5 : 1, display: "flex", alignItems: "center", gap: 12 } },
+                        React.createElement("div", { style: { flex: 1 } },
+                            React.createElement("div", { style: { fontSize: 10, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: T.mute, marginBottom: 3 } }, m.cat),
+                            React.createElement("div", { style: { fontSize: 15, fontWeight: 700, color: T.text, marginBottom: 2 } },
+                                m.name,
+                                isAlc(m.name) && React.createElement("span", { style: { marginLeft: 6, fontSize: 9, fontWeight: 800, color: T.info, background: T.infoBg, border: "1px solid rgba(37,99,235,0.25)", padding: "2px 6px", borderRadius: 8, letterSpacing: "0.04em" } }, "21+")),
+                            React.createElement("div", { style: { fontSize: 12, color: T.mute, marginBottom: 5 } }, m.desc),
+                            React.createElement("div", { style: { fontFamily: SERIF, fontSize: 16, fontWeight: 700, color: T.gold } }, money(m.price)),
+                            locked && (React.createElement("div", { onClick: guest ? onSignIn : undefined, style: { fontSize: 11, color: guest ? T.info : T.bad, marginTop: 4, fontWeight: 700, cursor: guest ? "pointer" : "default", textDecoration: guest ? "underline" : "none" } }, lockMsg))),
+                        !locked && (React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
+                            q > 0 && React.createElement(React.Fragment, null,
+                                React.createElement("button", { onClick: () => bump(m.id, -1), style: S.qty(false) }, "\u2212"),
+                                React.createElement("span", { style: { fontWeight: 800, fontSize: 15, color: T.text, minWidth: 14, textAlign: "center" } }, q)),
+                            React.createElement("button", { onClick: () => bump(m.id, 1), style: S.qty(true) }, "+")))));
+                })),
+                count > 0 && (React.createElement("div", { style: { position: "fixed", bottom: 76, left: "50%", transform: "translateX(-50%)", width: "100%", maxWidth: 440, padding: "10px 18px", boxSizing: "border-box", zIndex: 150 } },
+                    React.createElement("div", { onClick: () => setScreen("cart"), style: { background: T.brand, borderRadius: 13, padding: "14px 18px", display: "flex", alignItems: "center", justifyContent: "space-between", cursor: "pointer", boxShadow: "0 4px 16px rgba(0,0,0,0.18)" } },
+                        React.createElement("span", { style: { color: "#fff", fontSize: 14, fontWeight: 600 } },
+                            "View order \u00B7 ",
+                            count),
+                        React.createElement("span", { style: { fontFamily: SERIF, color: T.gold, fontSize: 17, fontWeight: 700 } }, money(sub)))))));
+        // 2. CART
+        if (screen === "cart")
+            return (React.createElement("div", { style: S.sec },
+                React.createElement("button", { onClick: () => setScreen("menu"), style: { background: "none", border: "none", color: T.mute, fontSize: 13, cursor: "pointer", padding: 0, marginBottom: 10, fontFamily: SANS } }, "\u2039 Back to menu"),
+                React.createElement("div", { style: S.h1 }, "Your order"),
+                React.createElement("div", { style: S.sub }, "Review your items before checkout."),
+                lines.map(l => (React.createElement("div", { key: l.id, style: { ...S.card, display: "flex", alignItems: "center", gap: 12 } },
+                    React.createElement("div", { style: { flex: 1 } },
+                        React.createElement("div", { style: { fontSize: 15, fontWeight: 700, color: T.text } }, l.name),
+                        React.createElement("div", { style: { fontFamily: SERIF, fontSize: 15, fontWeight: 700, color: T.gold, marginTop: 2 } }, money(l.price * l.qty))),
+                    React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
+                        React.createElement("button", { onClick: () => bump(l.id, -1), style: S.qty(false) }, "\u2212"),
+                        React.createElement("span", { style: { fontWeight: 800, fontSize: 15, color: T.text, minWidth: 14, textAlign: "center" } }, l.qty),
+                        React.createElement("button", { onClick: () => bump(l.id, 1), style: S.qty(true) }, "+"))))),
+                React.createElement("div", { style: { marginTop: 6, marginBottom: 14 } },
+                    React.createElement("div", { style: { fontSize: 12, color: T.mute, fontWeight: 600, marginBottom: 6 } }, "Special instructions"),
+                    React.createElement("textarea", { rows: 2, value: note, onChange: e => setNote(e.target.value), placeholder: "Anything the server should know...", style: { width: "100%", border: "1px solid " + T.line, borderRadius: 11, padding: "11px 13px", fontSize: 14, fontFamily: SANS, color: T.text, resize: "none", outline: "none", boxSizing: "border-box", background: T.surf } })),
+                React.createElement("div", { style: { background: T.brand, borderRadius: 14, padding: 18, marginBottom: 14 } },
+                    [["Subtotal", sub], ["Tax (8%)", tax]].map(([k, v]) => (React.createElement("div", { key: k, style: { display: "flex", justifyContent: "space-between", color: "rgba(255,255,255,0.65)", fontSize: 13, marginBottom: 7 } },
+                        React.createElement("span", null, k),
+                        React.createElement("span", null, money(v))))),
+                    React.createElement("div", { style: { display: "flex", justifyContent: "space-between", color: "#fff", fontSize: 17, fontWeight: 800, borderTop: "1px solid rgba(255,255,255,0.15)", paddingTop: 12, marginTop: 6, fontFamily: SERIF } },
+                        React.createElement("span", null, "Total"),
+                        React.createElement("span", { style: { color: T.gold } }, money(sub + tax)))),
+                lines.some(l => isAlc(l.name)) && (React.createElement("div", { style: { background: T.infoBg, border: "1px solid rgba(37,99,235,0.25)", borderRadius: 11, padding: "11px 14px", marginBottom: 14, fontSize: 12, color: T.info, fontWeight: 600 } }, "Your order contains alcohol. The server will check your ID at delivery.")),
+                React.createElement("button", { onClick: () => { if (guest) {
+                        store.toast("Sign in to check out", "info");
+                        onSignIn();
+                        return;
+                    } setScreen("hole"); }, style: S.cta }, guest ? "Sign in to check out" : "Checkout · " + money(sub + tax))));
+        // 3. HOLE — appears at checkout
+        if (screen === "hole")
+            return (React.createElement("div", null,
+                React.createElement("div", { style: { background: T.brand, padding: "18px 18px 26px" } },
+                    React.createElement("button", { onClick: () => setScreen("cart"), style: { background: "none", border: "none", color: "rgba(255,255,255,0.6)", fontSize: 13, cursor: "pointer", padding: 0, marginBottom: 14, fontFamily: SANS } }, "\u2039 Back to cart"),
+                    React.createElement("div", { style: { fontSize: 11, color: "rgba(255,255,255,0.5)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6 } }, "Final step"),
+                    React.createElement("div", { style: { fontFamily: SERIF, fontSize: 21, fontWeight: 700, color: "#fff", marginBottom: 4 } }, "Which hole are you on?"),
+                    React.createElement("div", { style: { fontSize: 12, color: "rgba(255,255,255,0.55)", marginBottom: 18 } }, "Your server will bring the order straight to you."),
+                    React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(6,1fr)", gap: 7 } }, Array.from({ length: 18 }, (_, i) => i + 1).map(h => {
+                        const on = hole === h;
+                        return (React.createElement("div", { key: h, onClick: () => setHole(h), style: { background: on ? T.gold : "rgba(255,255,255,0.08)", border: "2px solid " + (on ? T.gold : "rgba(255,255,255,0.14)"), borderRadius: 9, padding: "9px 0", textAlign: "center", cursor: "pointer", color: "#fff", fontWeight: on ? 800 : 500, fontSize: 15 } }, h));
+                    }))),
+                React.createElement("div", { style: S.sec },
+                    React.createElement("div", { style: { background: T.surf, border: "1px solid " + T.line, borderRadius: 13, padding: "14px 16px", marginBottom: 14 } },
+                        React.createElement("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 13, color: T.mute, marginBottom: 6 } },
+                            React.createElement("span", null,
+                                count,
+                                " item",
+                                count > 1 ? "s" : ""),
+                            React.createElement("span", null, money(sub + tax))),
+                        React.createElement("div", { style: { fontSize: 12, color: T.mute } }, lines.map(l => l.qty + "× " + l.name).join(", "))),
+                    hole ? (React.createElement("button", { onClick: place, style: S.cta },
+                        "Place order to Hole ",
+                        hole,
+                        " \u00B7 ",
+                        money(sub + tax))) : (React.createElement("button", { disabled: true, style: { ...S.cta, background: T.surf2, color: T.mute, cursor: "default" } }, "Select your hole above")))));
+        // 4. DONE
+        return (React.createElement("div", { style: { ...S.sec, textAlign: "center", paddingTop: 44 } },
+            React.createElement("div", { style: { width: 70, height: 70, borderRadius: "50%", background: T.okBg, border: "2px solid " + T.ok, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px" } },
+                React.createElement("svg", { width: "30", height: "30", viewBox: "0 0 24 24", fill: "none", stroke: T.ok, strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round" },
+                    React.createElement("polyline", { points: "20 6 9 17 4 12" }))),
+            React.createElement("div", { style: { fontFamily: SERIF, fontSize: 24, fontWeight: 800, color: T.text, marginBottom: 8 } }, "Order placed"),
+            React.createElement("div", { style: { fontSize: 14, color: T.mute, lineHeight: 1.6, marginBottom: 26, maxWidth: 280, margin: "0 auto 26px" } },
+                lastOrder && lastOrder.id,
+                " is on its way to Hole ",
+                lastOrder && lastOrder.hole,
+                ". Track it in Activity."),
+            React.createElement("button", { onClick: () => { setScreen("menu"); setHole(null); setTab("activity"); }, style: { ...S.cta, marginBottom: 10 } }, "Track my order"),
+            React.createElement("button", { onClick: () => { setScreen("menu"); setHole(null); }, style: { background: "transparent", border: "1px solid " + T.line, borderRadius: 13, padding: "14px", width: "100%", color: T.mute, fontWeight: 600, fontSize: 14, cursor: "pointer", fontFamily: SANS } }, "New order")));
+    };
+    // ACTIVITY
+    const renderActivity = () => (React.createElement("div", { style: S.sec },
+        React.createElement("div", { style: S.h1 }, "Activity"),
+        React.createElement("div", { style: S.sub }, "Your orders update live as the server works on them."),
+        guest && React.createElement(GuestPrompt, { onSignIn: onSignIn, text: "Sign in to see your orders and track them in real time as your server prepares and delivers them." }),
+        !guest && myOrders.length === 0 && React.createElement("div", { style: { textAlign: "center", padding: 40, color: T.mute, fontSize: 14 } }, "No orders yet. Place one from the Order tab."),
+        myOrders.map(o => {
+            const st = o.status;
+            const meta = st === "new" ? { t: "Received", c: T.warn, bg: T.warnBg }
+                : st === "in-progress" ? { t: "Being prepared", c: T.info, bg: T.infoBg }
+                    : st === "cancelled" ? { t: "Cancelled", c: T.bad, bg: T.badBg }
+                        : { t: "Delivered", c: T.ok, bg: T.okBg };
+            const steps = ["Received", "Being prepared", "Delivered"];
+            const at = st === "new" ? 0 : st === "in-progress" ? 1 : st === "delivered" ? 2 : -1;
+            return (React.createElement("div", { key: o.id, style: S.card },
+                React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 } },
+                    React.createElement("div", null,
+                        React.createElement("div", { style: { fontSize: 12, color: T.mute } },
+                            o.id,
+                            " \u00B7 Hole ",
+                            o.hole),
+                        React.createElement("div", { style: { fontSize: 14, fontWeight: 700, color: T.text, marginTop: 3 } }, o.items.map(i => i.qty + "× " + i.name).join(", ")),
+                        React.createElement("div", { style: { fontSize: 12, color: T.mute, marginTop: 3 } }, minsAgo(o.placedAt) === 0 ? "Just now" : minsAgo(o.placedAt) + "m ago")),
+                    React.createElement("span", { style: { background: meta.bg, color: meta.c, border: "1px solid " + meta.c + "40", fontSize: 10, fontWeight: 800, padding: "4px 9px", borderRadius: 20, whiteSpace: "nowrap" } }, meta.t)),
+                at >= 0 && (React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 0, marginBottom: 12 } }, steps.map((s, i) => (React.createElement(React.Fragment, { key: s },
+                    React.createElement("div", { style: { flex: "0 0 auto", textAlign: "center" } },
+                        React.createElement("div", { style: { width: 20, height: 20, borderRadius: "50%", background: i <= at ? T.ok : T.surf2, border: "2px solid " + (i <= at ? T.ok : T.line), display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 4px" } }, i <= at && React.createElement("svg", { width: "9", height: "9", viewBox: "0 0 24 24", fill: "none", stroke: "#fff", strokeWidth: "4", strokeLinecap: "round", strokeLinejoin: "round" },
+                            React.createElement("polyline", { points: "20 6 9 17 4 12" }))),
+                        React.createElement("div", { style: { fontSize: 9, color: i <= at ? T.ok : T.mute, fontWeight: i <= at ? 700 : 500, whiteSpace: "nowrap" } }, s)),
+                    i < steps.length - 1 && React.createElement("div", { style: { flex: 1, height: 2, background: i < at ? T.ok : T.line, marginTop: -14 } })))))),
+                o.idVerified && React.createElement("div", { style: { fontSize: 11, color: T.ok, fontWeight: 600, marginBottom: 8 } },
+                    "ID verified by ",
+                    o.verifiedBy),
+                React.createElement("div", { style: { display: "flex", justifyContent: "space-between", borderTop: "1px solid " + T.line, paddingTop: 10, fontSize: 13 } },
+                    React.createElement("span", { style: { color: T.mute } }, "Total"),
+                    React.createElement("span", { style: { fontWeight: 800, color: T.text } }, money(orderTotal(o))))));
+        })));
+    // ACCOUNT
+    const renderAccount = () => guest ? (React.createElement("div", { style: S.sec },
+        React.createElement("div", { style: S.h1 }, "Account"),
+        React.createElement("div", { style: S.sub }, "Sign in to view your profile."),
+        React.createElement(GuestPrompt, { onSignIn: onSignIn, text: "Sign in to see your profile, order history, and alcohol eligibility. Staff can sign in here too." }))) : (React.createElement("div", { style: S.sec },
+        React.createElement("div", { style: S.h1 }, "Account"),
+        React.createElement("div", { style: S.sub }, "Your profile and eligibility."),
+        React.createElement("div", { style: S.card },
+            [["Name", user.name], ["Email", user.email], ["Member since", user.memberSince], ["Date of birth", new Date(user.dob).toLocaleDateString()], ["Age", age + " years"]].map(([k, v]) => (React.createElement("div", { key: k, style: { display: "flex", justifyContent: "space-between", padding: "9px 0", borderBottom: "1px solid " + T.line, fontSize: 13 } },
+                React.createElement("span", { style: { color: T.mute } }, k),
+                React.createElement("span", { style: { color: T.text, fontWeight: 600 } }, v)))),
+            React.createElement("div", { style: { display: "flex", justifyContent: "space-between", padding: "12px 0 2px", alignItems: "center" } },
+                React.createElement("span", { style: { color: T.mute, fontSize: 13 } }, "Alcohol eligibility"),
+                React.createElement("span", { style: { background: canDrink ? T.okBg : T.badBg, color: canDrink ? T.ok : T.bad, border: "1px solid " + (canDrink ? T.ok : T.bad) + "40", fontSize: 11, fontWeight: 800, padding: "4px 10px", borderRadius: 20 } }, canDrink ? "Eligible (21+)" : "Not eligible"))),
+        React.createElement("div", { style: { background: T.surf, border: "1px solid " + T.line, borderRadius: 13, padding: "14px 16px", fontSize: 12, color: T.mute, lineHeight: 1.6 } }, "Even though your account is verified as 21+, a server will still check your physical ID in person every time your order contains alcohol.")));
+    const openCount = myOrders.filter(o => o.status === "new" || o.status === "in-progress").length;
+    return (React.createElement("div", { style: S.page },
+        React.createElement(Header, { user: user, onSignIn: onSignIn, onSignOut: onSignOut }),
+        tab === "order" && renderOrder(),
+        tab === "activity" && renderActivity(),
+        tab === "account" && renderAccount(),
+        React.createElement(Nav, { tab: tab, setTab: setTab, tabs: [
+                { id: "order", label: "Order", badge: 0 },
+                { id: "activity", label: "Activity", badge: openCount },
+                { id: "account", label: "Account", badge: 0 },
+            ] })));
+}
+// ═══════════════════════════════════════════════════════════════════════
+//  WORKER
+// ═══════════════════════════════════════════════════════════════════════
+function WorkerApp({ store, user, onSignOut }) {
+    const [tab, setTab] = useState("queue");
+    const [idModal, setIdModal] = useState(null);
+    const [dob, setDob] = useState("");
+    const [uname, setUname] = useState("");
+    const [err, setErr] = useState("");
+    const [confirmId, setConfirmId] = useState(null);
+    const [tipDraft, setTipDraft] = useState({});
+    const active = store.orders.filter(o => o.status === "new" || o.status === "in-progress");
+    const done = store.orders.filter(o => o.status === "delivered");
+    const fresh = active.filter(o => o.status === "new").sort((a, b) => a.placedAt - b.placedAt);
+    const prep = active.filter(o => o.status === "in-progress");
+    const S = {
+        page: { fontFamily: SANS, background: T.bg, minHeight: "100vh", maxWidth: 440, margin: "0 auto", paddingBottom: 90 },
+        sec: { padding: "18px 16px 0" },
+        eyebrow: { fontSize: 11, color: T.mute, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 10, fontWeight: 600 },
+        card: { background: "#fff", border: "1px solid " + T.line, borderRadius: 15, marginBottom: 11, overflow: "hidden" },
+        btn: (c, bg) => ({ background: bg, border: "1.5px solid " + c, borderRadius: 11, padding: "12px", width: "100%", color: c, fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: SANS }),
+        btnSolid: (c) => ({ background: c, border: "none", borderRadius: 11, padding: "12px", width: "100%", color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: SANS }),
+        input: { background: T.surf, border: "1.5px solid " + T.line, borderRadius: 10, padding: "12px 13px", color: T.text, fontSize: 15, fontFamily: SANS, outline: "none", width: "100%", boxSizing: "border-box" },
+    };
+    const urgency = (o) => {
+        const m = minsAgo(o.placedAt);
+        if (m >= 10)
+            return { c: T.bad, bg: T.badBg, t: "Urgent" };
+        if (m >= 5)
+            return { c: T.warn, bg: T.warnBg, t: "Waiting" };
+        return { c: T.gold, bg: T.goldSoft, t: "New" };
+    };
+    const advance = (o) => {
+        if (o.status === "new" && o.needsId && !o.idVerified) {
+            setIdModal(o);
+            setDob("");
+            setUname("");
+            setErr("");
+            return;
+        }
+        if (o.status === "new") {
+            store.setStatus(o.id, "in-progress");
+            store.toast("Order started");
+            return;
+        }
+        if (o.status === "in-progress") {
+            setConfirmId(o.id);
+        }
+    };
+    const submitId = (ok) => {
+        if (!uname.trim()) {
+            setErr("Enter your worker username.");
+            return;
+        }
+        if (ok && dob.length < 10) {
+            setErr("Enter the full date of birth.");
+            return;
+        }
+        if (ok && !over21(dob)) {
+            store.logId(idModal.id, uname, dob, "declined", user.name);
+            store.setStatus(idModal.id, "cancelled");
+            setIdModal(null);
+            store.toast("Under 21 — order cancelled", "bad");
+            return;
+        }
+        if (ok) {
+            store.logId(idModal.id, uname, dob, "approved", user.name);
+            store.verifyId(idModal.id, user.name);
+            store.setStatus(idModal.id, "in-progress");
+            setIdModal(null);
+            store.toast("ID verified — order started");
+        }
+        else {
+            store.logId(idModal.id, uname, dob || "n/a", "declined", user.name);
+            store.setStatus(idModal.id, "cancelled");
+            setIdModal(null);
+            store.toast("ID declined — order cancelled", "bad");
+        }
+    };
+    const card = (o) => {
+        const u = urgency(o);
+        const needsId = o.needsId && !o.idVerified;
+        return (React.createElement("div", { key: o.id, style: { ...S.card, borderLeft: "4px solid " + u.c } },
+            React.createElement("div", { style: { background: u.bg, padding: "11px 15px 9px", display: "flex", justifyContent: "space-between", alignItems: "center" } },
+                React.createElement("div", null,
+                    React.createElement("div", { style: { fontSize: 11, color: T.mute, fontWeight: 600 } }, o.id),
+                    React.createElement("div", { style: { fontSize: 15, fontWeight: 800, color: T.text, marginTop: 1 } }, o.customer),
+                    React.createElement("span", { style: { display: "inline-block", marginTop: 5, fontSize: 10, fontWeight: 700, color: u.c, background: "#fff", border: "1px solid " + u.c + "40", borderRadius: 20, padding: "2px 9px" } },
+                        minsAgo(o.placedAt) === 0 ? "Just placed" : minsAgo(o.placedAt) + "m ago",
+                        " \u00B7 ",
+                        u.t)),
+                React.createElement("div", { style: { background: u.c, color: "#fff", fontWeight: 800, fontSize: 13, padding: "6px 13px", borderRadius: 20 } },
+                    "Hole ",
+                    o.hole)),
+            React.createElement("div", { style: { padding: "11px 15px" } },
+                o.items.map((i, ix) => (React.createElement("div", { key: ix, style: { display: "flex", justifyContent: "space-between", paddingBottom: 7, marginBottom: 7, borderBottom: "1px solid " + T.line } },
+                    React.createElement("div", null,
+                        React.createElement("span", { style: { fontSize: 14, fontWeight: 600, color: T.text } }, i.name),
+                        i.qty > 1 && React.createElement("span", { style: { marginLeft: 7, background: T.surf2, borderRadius: 5, padding: "1px 6px", fontSize: 11, fontWeight: 800, color: T.text } },
+                            "\u00D7",
+                            i.qty),
+                        isAlc(i.name) && React.createElement("span", { style: { marginLeft: 6, fontSize: 9, fontWeight: 800, color: T.info, background: T.infoBg, border: "1px solid rgba(37,99,235,0.25)", padding: "1px 6px", borderRadius: 8 } }, "21+")),
+                    React.createElement("span", { style: { fontSize: 13, color: T.mute } }, money(i.price * i.qty))))),
+                o.note && React.createElement("div", { style: { background: T.goldSoft, border: "1px solid rgba(184,148,62,0.25)", borderRadius: 8, padding: "8px 11px", marginBottom: 10, fontSize: 12, color: T.gold, fontWeight: 600 } }, o.note),
+                needsId && o.status === "new" && (React.createElement("div", { style: { background: T.infoBg, border: "1px solid rgba(37,99,235,0.3)", borderRadius: 9, padding: "9px 12px", marginBottom: 10, fontSize: 12, color: T.info, fontWeight: 600 } }, "ID check required \u2014 order contains alcohol")),
+                o.idVerified && (React.createElement("div", { style: { background: T.okBg, border: "1px solid rgba(45,122,79,0.3)", borderRadius: 9, padding: "8px 12px", marginBottom: 10, fontSize: 12, color: T.ok, fontWeight: 600 } },
+                    "ID verified \u00B7 logged by ",
+                    o.verifiedBy)),
+                React.createElement("div", { style: { display: "flex", justifyContent: "space-between", marginBottom: 11, fontSize: 13 } },
+                    React.createElement("span", { style: { color: T.mute } }, "Order total"),
+                    React.createElement("span", { style: { fontWeight: 800, color: T.text } }, money(orderSub(o) * 1.08))),
+                o.status === "new"
+                    ? React.createElement("button", { onClick: () => advance(o), style: needsId ? S.btn(T.info, T.infoBg) : S.btn(u.c, u.bg) }, needsId ? "Check ID to start" : "Start preparing")
+                    : React.createElement("button", { onClick: () => advance(o), style: S.btnSolid(T.ok) }, "Mark as delivered"))));
+    };
+    const renderQueue = () => (React.createElement("div", { style: S.sec },
+        fresh.length > 0 && React.createElement(React.Fragment, null,
+            React.createElement("div", { style: S.eyebrow },
+                "New \u00B7 ",
+                fresh.length),
+            fresh.map(card)),
+        prep.length > 0 && React.createElement(React.Fragment, null,
+            React.createElement("div", { style: { ...S.eyebrow, marginTop: fresh.length ? 14 : 0 } },
+                "In progress \u00B7 ",
+                prep.length),
+            prep.map(card)),
+        active.length === 0 && (React.createElement("div", { style: { textAlign: "center", padding: "50px 20px" } },
+            React.createElement("div", { style: { width: 54, height: 54, borderRadius: "50%", background: T.okBg, border: "2px solid " + T.ok, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 14px" } },
+                React.createElement("svg", { width: "22", height: "22", viewBox: "0 0 24 24", fill: "none", stroke: T.ok, strokeWidth: "2.5", strokeLinecap: "round", strokeLinejoin: "round" },
+                    React.createElement("polyline", { points: "20 6 9 17 4 12" }))),
+            React.createElement("div", { style: { fontWeight: 700, fontSize: 16, color: T.text, marginBottom: 5 } }, "All clear"),
+            React.createElement("div", { style: { color: T.mute, fontSize: 13 } }, "New orders appear here automatically.")))));
+    const renderStock = () => {
+        const low = store.menu.filter(m => store.stock[m.id] && store.stock[m.id].stock <= store.stock[m.id].low);
+        const ok = store.menu.filter(m => store.stock[m.id] && store.stock[m.id].stock > store.stock[m.id].low);
+        const row = (m, isLow) => {
+            const s = store.stock[m.id];
+            return (React.createElement("div", { key: m.id, style: { background: "#fff", border: "1px solid " + (isLow ? "rgba(192,57,43,0.35)" : T.line), borderRadius: 13, padding: "13px 15px", marginBottom: 9, display: "flex", alignItems: "center", gap: 12 } },
+                React.createElement("div", { style: { flex: 1 } },
+                    React.createElement("div", { style: { fontSize: 14, fontWeight: 700, color: T.text } }, m.name),
+                    React.createElement("div", { style: { fontSize: 11, color: T.mute, marginTop: 2 } },
+                        s.unit,
+                        isLow ? " · below " + s.low : ""),
+                    React.createElement("div", { style: { height: 4, background: T.surf2, borderRadius: 4, marginTop: 7 } },
+                        React.createElement("div", { style: { height: 4, borderRadius: 4, width: Math.min((s.stock / (s.low * 3)) * 100, 100) + "%", background: isLow ? T.bad : T.ok } }))),
+                React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 9 } },
+                    React.createElement("button", { onClick: () => store.adjustStock(m.id, -1), style: { width: 34, height: 34, borderRadius: "50%", border: "2px solid " + T.line, background: "transparent", color: T.mute, fontSize: 19, fontWeight: 700, cursor: "pointer" } }, "\u2212"),
+                    React.createElement("span", { style: { fontFamily: SERIF, fontSize: 20, fontWeight: 700, color: isLow ? T.bad : T.text, minWidth: 30, textAlign: "center" } }, s.stock),
+                    React.createElement("button", { onClick: () => store.adjustStock(m.id, 1), style: { width: 34, height: 34, borderRadius: "50%", border: "2px solid " + T.ok, background: T.okBg, color: T.ok, fontSize: 19, fontWeight: 700, cursor: "pointer" } }, "+"))));
+        };
+        return (React.createElement("div", { style: S.sec },
+            React.createElement("div", { style: { fontFamily: SERIF, fontSize: 21, fontWeight: 800, color: T.text, marginBottom: 4 } }, "Stock"),
+            React.createElement("div", { style: { fontSize: 12, color: T.mute, marginBottom: 16 } }, "Counts sync to the admin dashboard instantly. Prices are set by management."),
+            low.length > 0 && React.createElement(React.Fragment, null,
+                React.createElement("div", { style: { ...S.eyebrow, color: T.bad } },
+                    "Running low \u00B7 ",
+                    low.length),
+                low.map(m => row(m, true)),
+                React.createElement("div", { style: { ...S.eyebrow, marginTop: 14 } }, "All items")),
+            ok.map(m => row(m, false))));
+    };
+    const renderShift = () => {
+        const mine = done;
+        const tips = mine.reduce((s, o) => s + (o.tip || 0), 0);
+        const items = mine.reduce((s, o) => s + o.items.reduce((a, i) => a + i.qty, 0), 0);
+        const hrs = Math.floor(store.shiftMins / 60), mm = store.shiftMins % 60;
+        return (React.createElement("div", { style: S.sec },
+            React.createElement("div", { style: { fontFamily: SERIF, fontSize: 21, fontWeight: 800, color: T.text, marginBottom: 4 } }, "My shift"),
+            React.createElement("div", { style: { fontSize: 12, color: T.mute, marginBottom: 16 } }, "Hours, deliveries, and tips."),
+            React.createElement("div", { style: { background: T.okBg, border: "1px solid rgba(45,122,79,0.3)", borderRadius: 13, padding: "14px 17px", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 } },
+                React.createElement("div", null,
+                    React.createElement("div", { style: { fontSize: 10, color: T.mute, letterSpacing: "0.07em", textTransform: "uppercase", marginBottom: 3 } }, "Clocked in"),
+                    React.createElement("div", { style: { fontFamily: SERIF, fontSize: 27, fontWeight: 800, color: T.ok, lineHeight: 1 } },
+                        hrs,
+                        "h ",
+                        String(mm).padStart(2, "0"),
+                        "m")),
+                React.createElement("div", { style: { width: 9, height: 9, borderRadius: "50%", background: T.ok } })),
+            React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 9, marginBottom: 18 } }, [[mine.length, "Delivered"], [items, "Items out"], [money(tips), "Tips"]].map(([v, l]) => (React.createElement("div", { key: l, style: { background: "#fff", border: "1px solid " + T.line, borderRadius: 13, padding: "13px 8px", textAlign: "center" } },
+                React.createElement("div", { style: { fontFamily: SERIF, fontSize: 20, fontWeight: 800, color: T.gold } }, v),
+                React.createElement("div", { style: { fontSize: 10, color: T.mute, marginTop: 3 } }, l))))),
+            mine.length === 0 && React.createElement("div", { style: { textAlign: "center", padding: 36, color: T.mute, fontSize: 13 } }, "No completed orders yet this shift."),
+            mine.length > 0 && React.createElement("div", { style: S.eyebrow }, "Completed \u00B7 log tips"),
+            mine.map(o => (React.createElement("div", { key: o.id, style: { background: "#fff", border: "1px solid " + T.line, borderRadius: 13, padding: "13px 15px", marginBottom: 9 } },
+                React.createElement("div", { style: { display: "flex", justifyContent: "space-between", marginBottom: 9 } },
+                    React.createElement("div", null,
+                        React.createElement("div", { style: { fontSize: 11, color: T.mute } },
+                            o.id,
+                            " \u00B7 Hole ",
+                            o.hole),
+                        React.createElement("div", { style: { fontSize: 14, fontWeight: 700, color: T.text, marginTop: 2 } }, o.customer)),
+                    React.createElement("span", { style: { background: T.okBg, color: T.ok, fontSize: 10, fontWeight: 800, padding: "3px 9px", borderRadius: 20, height: "fit-content" } }, "Delivered")),
+                React.createElement("div", { style: { borderTop: "1px solid " + T.line, paddingTop: 9, display: "flex", alignItems: "center", gap: 8 } },
+                    React.createElement("span", { style: { fontSize: 12, color: T.mute } }, "Tip"),
+                    o.tip > 0 && React.createElement("span", { style: { background: T.goldSoft, color: T.gold, border: "1px solid rgba(184,148,62,0.3)", fontWeight: 700, fontSize: 12, padding: "3px 9px", borderRadius: 20 } }, money(o.tip)),
+                    React.createElement("div", { style: { marginLeft: "auto", display: "flex", alignItems: "center", gap: 6 } },
+                        React.createElement("input", { type: "number", min: "0", step: "0.5", placeholder: "0.00", value: tipDraft[o.id] || "", onChange: e => setTipDraft(p => ({ ...p, [o.id]: e.target.value })), style: { background: T.surf, border: "1px solid " + T.line, borderRadius: 8, padding: "6px 9px", fontSize: 13, width: 64, outline: "none", fontFamily: SANS, color: T.text } }),
+                        React.createElement("button", { onClick: () => { const v = parseFloat(tipDraft[o.id]); if (!isNaN(v) && v > 0) {
+                                store.addTip(o.id, v);
+                                setTipDraft(p => ({ ...p, [o.id]: "" }));
+                                store.toast(money(v) + " tip logged");
+                            } }, style: { background: T.goldSoft, border: "1px solid rgba(184,148,62,0.3)", borderRadius: 8, padding: "6px 11px", color: T.gold, fontWeight: 700, fontSize: 12, cursor: "pointer", fontFamily: SANS } }, "Add"))))))));
+    };
+    return (React.createElement("div", { style: S.page },
+        React.createElement(Header, { user: user, onSignOut: onSignOut }),
+        tab === "queue" && renderQueue(),
+        tab === "stock" && renderStock(),
+        tab === "shift" && renderShift(),
+        React.createElement(Nav, { tab: tab, setTab: setTab, tabs: [
+                { id: "queue", label: "Orders", badge: active.length },
+                { id: "stock", label: "Stock", badge: 0 },
+                { id: "shift", label: "My Shift", badge: 0 },
+            ] }),
+        idModal && (React.createElement("div", { style: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 500, display: "flex", alignItems: "flex-end", justifyContent: "center" } },
+            React.createElement("div", { style: { background: "#fff", borderRadius: "20px 20px 0 0", padding: "26px 22px 34px", width: "100%", maxWidth: 440, boxShadow: "0 -4px 30px rgba(0,0,0,0.2)" } },
+                React.createElement("div", { style: { fontFamily: SERIF, fontSize: 20, fontWeight: 800, color: T.text, textAlign: "center", marginBottom: 5 } }, "ID check required"),
+                React.createElement("div", { style: { fontSize: 13, color: T.mute, textAlign: "center", marginBottom: 18, lineHeight: 1.55 } },
+                    React.createElement("strong", { style: { color: T.text } }, idModal.customer),
+                    " \u00B7 Hole ",
+                    idModal.hole,
+                    React.createElement("br", null),
+                    "Check their physical ID and enter the date of birth below."),
+                React.createElement("div", { style: { background: T.surf, border: "1px solid " + T.line, borderRadius: 9, padding: "9px 13px", marginBottom: 16, fontSize: 12, color: T.mute } }, idModal.items.filter(i => isAlc(i.name)).map(i => i.qty + "× " + i.name).join(", ")),
+                React.createElement("label", { style: { fontSize: 12, color: T.mute, fontWeight: 600, display: "block", marginBottom: 6 } }, "Date of birth on ID"),
+                React.createElement("input", { value: dob, maxLength: 10, placeholder: "MM / DD / YYYY", inputMode: "numeric", onChange: e => { setDob(fmtDob(e.target.value)); setErr(""); }, style: { ...S.input, textAlign: "center", fontSize: 19, fontWeight: 800, letterSpacing: "0.06em", marginBottom: dob.length === 10 ? 6 : 14 } }),
+                dob.length === 10 && (React.createElement("div", { style: { fontSize: 12, fontWeight: 800, color: over21(dob) ? T.ok : T.bad, marginBottom: 14, textAlign: "center" } }, over21(dob) ? "21 or older — OK to serve" : "Under 21 — cannot serve")),
+                React.createElement("label", { style: { fontSize: 12, color: T.mute, fontWeight: 600, display: "block", marginBottom: 6 } }, "Your worker username"),
+                React.createElement("input", { value: uname, placeholder: "e.g. jordan_l", autoCapitalize: "none", onChange: e => { setUname(e.target.value); setErr(""); }, style: { ...S.input, marginBottom: 6 } }),
+                React.createElement("div", { style: { fontSize: 11, color: T.mute, marginBottom: 16 } }, "Records who performed this check."),
+                err && React.createElement("div", { style: { fontSize: 13, color: T.bad, marginBottom: 12, fontWeight: 600 } }, err),
+                React.createElement("button", { onClick: () => submitId(true), disabled: dob.length === 10 && !over21(dob), style: { ...S.btnSolid(T.ok), marginBottom: 9, opacity: (dob.length === 10 && !over21(dob)) ? 0.4 : 1 } }, "Approve \u2014 ID verified"),
+                React.createElement("button", { onClick: () => submitId(false), style: { ...S.btn(T.bad, T.badBg), marginBottom: 9 } }, "Decline \u2014 cancel order"),
+                React.createElement("button", { onClick: () => setIdModal(null), style: { background: T.surf, border: "1px solid " + T.line, borderRadius: 11, padding: "11px", width: "100%", color: T.mute, fontWeight: 600, fontSize: 13, cursor: "pointer", fontFamily: SANS } }, "Go back")))),
+        confirmId && (React.createElement("div", { style: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 500, display: "flex", alignItems: "flex-end", justifyContent: "center" }, onClick: () => setConfirmId(null) },
+            React.createElement("div", { onClick: e => e.stopPropagation(), style: { background: "#fff", borderRadius: "20px 20px 0 0", padding: "26px 22px 34px", width: "100%", maxWidth: 440 } },
+                React.createElement("div", { style: { fontFamily: SERIF, fontSize: 20, fontWeight: 800, color: T.text, textAlign: "center", marginBottom: 6 } }, "Confirm delivery?"),
+                React.createElement("div", { style: { fontSize: 13, color: T.mute, textAlign: "center", marginBottom: 20, lineHeight: 1.55 } }, "This will mark the order delivered and notify the customer."),
+                React.createElement("button", { onClick: () => { store.setStatus(confirmId, "delivered"); setConfirmId(null); store.toast("Delivered — customer notified"); }, style: { ...S.btnSolid(T.ok), marginBottom: 9 } }, "Yes, mark delivered"),
+                React.createElement("button", { onClick: () => setConfirmId(null), style: { background: T.surf, border: "1px solid " + T.line, borderRadius: 11, padding: "12px", width: "100%", color: T.mute, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: SANS } }, "Go back"))))));
+}
+// ═══════════════════════════════════════════════════════════════════════
+//  ADMIN
+// ═══════════════════════════════════════════════════════════════════════
+function AdminApp({ store, user, onSignOut }) {
+    const [tab, setTab] = useState("overview");
+    const [editId, setEditId] = useState(null);
+    const [draft, setDraft] = useState(null);
+    const [adding, setAdding] = useState(false);
+    const [nu, setNu] = useState({ name: "", cat: "Snacks", price: "", cost: "", desc: "" });
+    const delivered = store.orders.filter(o => o.status === "delivered");
+    const revenue = delivered.reduce((s, o) => s + orderSub(o) * 1.08, 0);
+    const avg = delivered.length ? revenue / delivered.length : 0;
+    const lowCount = store.menu.filter(m => store.stock[m.id] && store.stock[m.id].stock <= store.stock[m.id].low).length;
+    const liveCount = store.orders.filter(o => o.status === "new" || o.status === "in-progress").length;
+    // best sellers computed live from orders
+    const sellers = (() => {
+        const tally = {};
+        store.orders.filter(o => o.status !== "cancelled").forEach(o => o.items.forEach(i => { tally[i.name] = (tally[i.name] || 0) + i.qty; }));
+        return Object.entries(tally).map(([name, sold]) => ({ name, sold })).sort((a, b) => b.sold - a.sold).slice(0, 6);
+    })();
+    const maxSold = sellers.length ? sellers[0].sold : 1;
+    const S = {
+        page: { fontFamily: SANS, background: T.bg, minHeight: "100vh", maxWidth: 440, margin: "0 auto", paddingBottom: 90 },
+        sec: { padding: "18px 18px 0" },
+        h1: { fontFamily: SERIF, fontSize: 21, fontWeight: 800, color: T.text, marginBottom: 4 },
+        sub: { fontSize: 12, color: T.mute, marginBottom: 16 },
+        eyebrow: { fontSize: 11, color: T.mute, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 10, fontWeight: 600 },
+        card: { background: "#fff", border: "1px solid " + T.line, borderRadius: 14, padding: "14px 16px", marginBottom: 10 },
+        stat: { background: "#fff", border: "1px solid " + T.line, borderRadius: 14, padding: "15px" },
+        statV: { fontFamily: SERIF, fontSize: 24, fontWeight: 800, color: T.gold, lineHeight: 1.1 },
+        statL: { fontSize: 11, color: T.mute, marginTop: 3 },
+        input: { background: T.surf, border: "1px solid " + T.line, borderRadius: 9, padding: "9px 12px", color: T.text, fontSize: 14, fontFamily: SANS, outline: "none", width: "100%", boxSizing: "border-box" },
+        gold: { background: T.gold, border: "none", borderRadius: 9, padding: "9px 16px", color: "#fff", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: SANS },
+        ghost: { background: "transparent", border: "1px solid " + T.line, borderRadius: 9, padding: "9px 16px", color: T.mute, fontWeight: 600, fontSize: 13, cursor: "pointer", fontFamily: SANS },
+        danger: { background: "transparent", border: "1px solid " + T.bad, borderRadius: 9, padding: "9px 16px", color: T.bad, fontWeight: 600, fontSize: 13, cursor: "pointer", fontFamily: SANS },
+        toggle: (on) => ({ width: 42, height: 24, background: on ? T.gold : "#C8D5C9", borderRadius: 12, position: "relative", cursor: "pointer", flexShrink: 0 }),
+        knob: (on) => ({ width: 18, height: 18, background: "#fff", borderRadius: "50%", position: "absolute", top: 3, left: on ? 21 : 3, transition: "left .18s" }),
+    };
+    const renderOverview = () => (React.createElement("div", { style: S.sec },
+        React.createElement("div", { style: S.h1 }, "Today"),
+        React.createElement("div", { style: S.sub }, COURSE.name),
+        liveCount > 0 && (React.createElement("div", { style: { background: T.infoBg, border: "1px solid rgba(37,99,235,0.3)", borderRadius: 12, padding: "11px 15px", marginBottom: 14, display: "flex", alignItems: "center", gap: 9 } },
+            React.createElement("div", { style: { width: 8, height: 8, borderRadius: "50%", background: T.info } }),
+            React.createElement("span", { style: { fontSize: 13, color: T.info, fontWeight: 700 } },
+                liveCount,
+                " order",
+                liveCount > 1 ? "s" : "",
+                " in progress right now"))),
+        React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 9, marginBottom: 18 } },
+            React.createElement("div", { style: S.stat },
+                React.createElement("div", { style: S.statV }, money(revenue)),
+                React.createElement("div", { style: S.statL }, "Revenue today")),
+            React.createElement("div", { style: S.stat },
+                React.createElement("div", { style: S.statV }, delivered.length),
+                React.createElement("div", { style: S.statL }, "Orders completed")),
+            React.createElement("div", { style: S.stat },
+                React.createElement("div", { style: S.statV }, money(avg)),
+                React.createElement("div", { style: S.statL }, "Avg order value")),
+            React.createElement("div", { style: { ...S.stat, borderColor: lowCount ? "rgba(192,57,43,0.35)" : T.line } },
+                React.createElement("div", { style: { ...S.statV, color: lowCount ? T.bad : T.gold } }, lowCount),
+                React.createElement("div", { style: S.statL }, "Low stock alerts"))),
+        React.createElement("div", { style: { ...S.card, marginBottom: 16 } },
+            React.createElement("div", { style: { ...S.eyebrow, marginBottom: 12 } }, "Best sellers"),
+            sellers.length === 0 && React.createElement("div", { style: { fontSize: 13, color: T.mute } }, "No sales yet today."),
+            sellers.map((s, i) => (React.createElement("div", { key: s.name, style: { marginBottom: i < sellers.length - 1 ? 10 : 0 } },
+                React.createElement("div", { style: { display: "flex", justifyContent: "space-between", marginBottom: 4 } },
+                    React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 7 } },
+                        i === 0 && React.createElement("span", { style: { fontSize: 9, fontWeight: 800, color: "#fff", background: T.gold, padding: "1px 6px", borderRadius: 8 } }, "#1"),
+                        React.createElement("span", { style: { fontSize: 13, fontWeight: i === 0 ? 700 : 500, color: i === 0 ? T.text : T.mute } }, s.name)),
+                    React.createElement("span", { style: { fontSize: 12, color: T.mute } },
+                        s.sold,
+                        " sold")),
+                React.createElement("div", { style: { height: 4, background: T.surf2, borderRadius: 4 } },
+                    React.createElement("div", { style: { height: 4, borderRadius: 4, width: (s.sold / maxSold * 100) + "%", background: i === 0 ? T.gold : "rgba(184,148,62,0.35)" } })))))),
+        React.createElement("div", { style: S.eyebrow }, "Live order feed"),
+        store.orders.length === 0 && React.createElement("div", { style: { fontSize: 13, color: T.mute, padding: 20, textAlign: "center" } }, "No orders yet."),
+        [...store.orders].sort((a, b) => b.placedAt - a.placedAt).slice(0, 6).map(o => {
+            const c = o.status === "delivered" ? T.ok : o.status === "cancelled" ? T.bad : o.status === "in-progress" ? T.info : T.warn;
+            const bg = o.status === "delivered" ? T.okBg : o.status === "cancelled" ? T.badBg : o.status === "in-progress" ? T.infoBg : T.warnBg;
+            return (React.createElement("div", { key: o.id, style: S.card },
+                React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start" } },
+                    React.createElement("div", { style: { flex: 1 } },
+                        React.createElement("div", { style: { fontSize: 14, fontWeight: 700, color: T.text } }, o.customer),
+                        React.createElement("div", { style: { fontSize: 12, color: T.mute, marginTop: 2 } },
+                            o.id,
+                            " \u00B7 Hole ",
+                            o.hole,
+                            " \u00B7 ",
+                            minsAgo(o.placedAt),
+                            "m ago"),
+                        React.createElement("div", { style: { fontSize: 12, color: T.mute, marginTop: 2 } }, o.items.map(i => i.qty + "× " + i.name).join(", ")),
+                        o.verifiedBy && React.createElement("div", { style: { fontSize: 11, color: T.ok, marginTop: 3, fontWeight: 600 } },
+                            "ID verified by ",
+                            o.verifiedBy)),
+                    React.createElement("div", { style: { textAlign: "right", marginLeft: 10 } },
+                        React.createElement("div", { style: { fontFamily: SERIF, fontSize: 16, fontWeight: 800, color: T.gold } }, money(orderSub(o) * 1.08)),
+                        React.createElement("span", { style: { display: "inline-block", marginTop: 4, background: bg, color: c, border: "1px solid " + c + "40", fontSize: 10, fontWeight: 800, padding: "3px 8px", borderRadius: 20 } }, o.status)))));
+        })));
+    const renderMenu = () => (React.createElement("div", { style: S.sec },
+        React.createElement("div", { style: S.h1 }, "Menu & pricing"),
+        React.createElement("div", { style: S.sub }, "Changes go live to customers instantly."),
+        ["Snacks", "Mains", "Drinks"].map(c => (React.createElement("div", { key: c },
+            React.createElement("div", { style: { ...S.eyebrow, marginTop: 6 } }, c),
+            store.menu.filter(m => m.cat === c).map(m => {
+                const margin = m.cost > 0 ? Math.round((m.price - m.cost) / m.price * 100) : null;
+                const open = editId === m.id;
+                return (React.createElement("div", { key: m.id, style: { ...S.card, padding: 0, opacity: m.active ? 1 : 0.55, overflow: "hidden" } },
+                    React.createElement("div", { style: { padding: "13px 15px" } },
+                        React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+                            React.createElement("div", { style: { flex: 1 } },
+                                React.createElement("div", { style: { fontSize: 14, fontWeight: 700, color: T.text } }, m.name),
+                                margin !== null && React.createElement("div", { style: { fontSize: 11, color: T.mute, marginTop: 2 } },
+                                    "Cost ",
+                                    money(m.cost),
+                                    " \u00B7 ",
+                                    React.createElement("span", { style: { color: T.ok } },
+                                        margin,
+                                        "% margin"))),
+                            React.createElement("div", { style: S.toggle(m.active), onClick: () => store.toggleItem(m.id) },
+                                React.createElement("div", { style: S.knob(m.active) }))),
+                        React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 } },
+                            React.createElement("div", { style: { fontFamily: SERIF, fontSize: 18, fontWeight: 800, color: T.gold } }, money(m.price)),
+                            React.createElement("button", { onClick: () => { if (open) {
+                                    setEditId(null);
+                                }
+                                else {
+                                    setEditId(m.id);
+                                    setDraft({ ...m, price: m.price.toFixed(2), cost: m.cost.toFixed(2) });
+                                } }, style: { background: "transparent", border: "1px solid " + T.line, borderRadius: 8, padding: "5px 11px", color: T.mute, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: SANS } }, open ? "Close" : "Edit"))),
+                    open && draft && (React.createElement("div", { style: { borderTop: "1px solid " + T.line, background: T.surf2, padding: "15px", display: "flex", flexDirection: "column", gap: 9 } },
+                        React.createElement("input", { style: S.input, placeholder: "Name", value: draft.name, onChange: e => setDraft(p => ({ ...p, name: e.target.value })) }),
+                        React.createElement("input", { style: S.input, placeholder: "Description", value: draft.desc, onChange: e => setDraft(p => ({ ...p, desc: e.target.value })) }),
+                        React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 9 } },
+                            React.createElement("input", { style: S.input, type: "number", placeholder: "Price", value: draft.price, onChange: e => setDraft(p => ({ ...p, price: e.target.value })) }),
+                            React.createElement("input", { style: S.input, type: "number", placeholder: "Cost", value: draft.cost, onChange: e => setDraft(p => ({ ...p, cost: e.target.value })) })),
+                        React.createElement("select", { style: S.input, value: draft.cat, onChange: e => setDraft(p => ({ ...p, cat: e.target.value })) },
+                            React.createElement("option", null, "Snacks"),
+                            React.createElement("option", null, "Mains"),
+                            React.createElement("option", null, "Drinks")),
+                        React.createElement("div", { style: { display: "flex", gap: 8, marginTop: 3 } },
+                            React.createElement("button", { style: S.gold, onClick: () => { store.saveItem({ ...draft, price: parseFloat(draft.price) || 0, cost: parseFloat(draft.cost) || 0 }); setEditId(null); store.toast("Item saved"); } }, "Save"),
+                            React.createElement("button", { style: S.ghost, onClick: () => setEditId(null) }, "Cancel"),
+                            React.createElement("button", { style: { ...S.danger, marginLeft: "auto" }, onClick: () => { store.removeItem(m.id); setEditId(null); store.toast("Item removed", "bad"); } }, "Remove"))))));
+            })))),
+        adding ? (React.createElement("div", { style: { ...S.card, border: "1.5px solid " + T.gold } },
+            React.createElement("div", { style: { fontSize: 14, fontWeight: 700, color: T.text, marginBottom: 12 } }, "New item"),
+            React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 9 } },
+                React.createElement("input", { style: S.input, placeholder: "Name", value: nu.name, onChange: e => setNu(p => ({ ...p, name: e.target.value })) }),
+                React.createElement("input", { style: S.input, placeholder: "Description", value: nu.desc, onChange: e => setNu(p => ({ ...p, desc: e.target.value })) }),
+                React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 9 } },
+                    React.createElement("input", { style: S.input, type: "number", placeholder: "Price", value: nu.price, onChange: e => setNu(p => ({ ...p, price: e.target.value })) }),
+                    React.createElement("input", { style: S.input, type: "number", placeholder: "Cost", value: nu.cost, onChange: e => setNu(p => ({ ...p, cost: e.target.value })) })),
+                React.createElement("select", { style: S.input, value: nu.cat, onChange: e => setNu(p => ({ ...p, cat: e.target.value })) },
+                    React.createElement("option", null, "Snacks"),
+                    React.createElement("option", null, "Mains"),
+                    React.createElement("option", null, "Drinks")),
+                React.createElement("div", { style: { display: "flex", gap: 8 } },
+                    React.createElement("button", { style: S.gold, onClick: () => { if (!nu.name || !nu.price)
+                            return; store.addItem({ ...nu, price: parseFloat(nu.price), cost: parseFloat(nu.cost) || 0 }); setNu({ name: "", cat: "Snacks", price: "", cost: "", desc: "" }); setAdding(false); store.toast("Item added"); } }, "Add"),
+                    React.createElement("button", { style: S.ghost, onClick: () => setAdding(false) }, "Cancel"))))) : (React.createElement("button", { onClick: () => setAdding(true), style: { ...S.ghost, width: "100%", padding: "13px", borderStyle: "dashed", marginTop: 4, marginBottom: 18 } }, "+ Add menu item"))));
+    const renderInventory = () => {
+        const rows = store.menu.filter(m => store.stock[m.id]);
+        const low = rows.filter(m => store.stock[m.id].stock <= store.stock[m.id].low);
+        const ok = rows.filter(m => store.stock[m.id].stock > store.stock[m.id].low);
+        const row = (m, isLow) => {
+            const s = store.stock[m.id];
+            return (React.createElement("div", { key: m.id, style: { ...S.card, borderColor: isLow ? "rgba(192,57,43,0.35)" : T.line } },
+                React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+                    React.createElement("div", null,
+                        React.createElement("div", { style: { fontSize: 14, fontWeight: 700, color: T.text } }, m.name),
+                        React.createElement("div", { style: { fontSize: 11, color: T.mute, marginTop: 2 } },
+                            m.cat,
+                            " \u00B7 alert at ",
+                            s.low)),
+                    React.createElement("div", { style: { textAlign: "right" } },
+                        React.createElement("div", { style: { fontFamily: SERIF, fontSize: 20, fontWeight: 800, color: isLow ? T.bad : T.gold } }, s.stock),
+                        React.createElement("div", { style: { fontSize: 10, color: T.mute } }, s.unit))),
+                React.createElement("div", { style: { height: 4, background: T.surf2, borderRadius: 4, marginTop: 9 } },
+                    React.createElement("div", { style: { height: 4, borderRadius: 4, width: Math.min(s.stock / (s.low * 3) * 100, 100) + "%", background: isLow ? T.bad : T.ok } }))));
+        };
+        return (React.createElement("div", { style: S.sec },
+            React.createElement("div", { style: S.h1 }, "Inventory"),
+            React.createElement("div", { style: S.sub }, "Live counts. Servers update these from the floor."),
+            low.length > 0 && React.createElement(React.Fragment, null,
+                React.createElement("div", { style: { ...S.eyebrow, color: T.bad } },
+                    "Low stock \u00B7 ",
+                    low.length),
+                low.map(m => row(m, true)),
+                React.createElement("div", { style: { ...S.eyebrow, marginTop: 14 } }, "All items")),
+            ok.map(m => row(m, false))));
+    };
+    const renderStaff = () => {
+        const logs = store.idLogs;
+        const hrs = Math.floor(store.shiftMins / 60), mm = store.shiftMins % 60;
+        const jordanOrders = store.orders.filter(o => o.verifiedBy === "Jordan Lee" || o.status === "delivered");
+        return (React.createElement("div", { style: S.sec },
+            React.createElement("div", { style: S.h1 }, "Staff"),
+            React.createElement("div", { style: S.sub }, "Who's on shift and their ID-check record."),
+            React.createElement("div", { style: S.card },
+                React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 } },
+                    React.createElement("div", null,
+                        React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 7, marginBottom: 3 } },
+                            React.createElement("div", { style: { width: 8, height: 8, borderRadius: "50%", background: T.ok } }),
+                            React.createElement("span", { style: { fontSize: 15, fontWeight: 700, color: T.text } }, "Jordan Lee")),
+                        React.createElement("div", { style: { fontSize: 12, color: T.mute } }, "On floor \u00B7 Server")),
+                    React.createElement("div", { style: { textAlign: "right" } },
+                        React.createElement("div", { style: { fontFamily: SERIF, fontSize: 18, fontWeight: 800, color: T.gold } },
+                            hrs,
+                            "h ",
+                            String(mm).padStart(2, "0"),
+                            "m"),
+                        React.createElement("div", { style: { fontSize: 10, color: T.mute } }, "hours worked"))),
+                React.createElement("div", { style: { borderTop: "1px solid " + T.line, paddingTop: 11, display: "flex", gap: 22 } }, [[delivered.length, "Deliveries"], [logs.length, "ID checks"], [money(delivered.reduce((s, o) => s + (o.tip || 0), 0)), "Tips"]].map(([v, l]) => (React.createElement("div", { key: l },
+                    React.createElement("div", { style: { fontSize: 17, fontWeight: 800, color: T.text } }, v),
+                    React.createElement("div", { style: { fontSize: 10, color: T.mute } }, l)))))),
+            React.createElement("div", { style: { ...S.eyebrow, marginTop: 16 } }, "ID verification log"),
+            logs.length === 0 && React.createElement("div", { style: { fontSize: 13, color: T.mute, padding: "20px", textAlign: "center", background: T.surf, borderRadius: 12, border: "1px solid " + T.line } }, "No ID checks logged yet. They appear here the moment a server verifies one."),
+            logs.map(l => (React.createElement("div", { key: l.id, style: { ...S.card, borderColor: l.result === "approved" ? T.line : "rgba(192,57,43,0.35)" } },
+                React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start" } },
+                    React.createElement("div", null,
+                        React.createElement("div", { style: { fontSize: 13, fontWeight: 700, color: T.text } }, l.orderId),
+                        React.createElement("div", { style: { fontSize: 12, color: T.mute, marginTop: 2 } },
+                            "Checked by ",
+                            l.username,
+                            " \u00B7 ",
+                            l.worker),
+                        React.createElement("div", { style: { fontSize: 12, color: T.mute, marginTop: 2 } },
+                            "DOB entered: ",
+                            l.dob),
+                        React.createElement("div", { style: { fontSize: 11, color: T.mute, marginTop: 2 } }, new Date(l.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))),
+                    React.createElement("span", { style: { background: l.result === "approved" ? T.okBg : T.badBg, color: l.result === "approved" ? T.ok : T.bad, border: "1px solid " + (l.result === "approved" ? T.ok : T.bad) + "40", fontSize: 10, fontWeight: 800, padding: "4px 9px", borderRadius: 20 } }, l.result)))))));
+    };
+    return (React.createElement("div", { style: S.page },
+        React.createElement(Header, { user: user, onSignOut: onSignOut }),
+        tab === "overview" && renderOverview(),
+        tab === "menu" && renderMenu(),
+        tab === "inventory" && renderInventory(),
+        tab === "staff" && renderStaff(),
+        React.createElement(Nav, { tab: tab, setTab: setTab, tabs: [
+                { id: "overview", label: "Overview", badge: liveCount },
+                { id: "menu", label: "Menu", badge: 0 },
+                { id: "inventory", label: "Inventory", badge: lowCount },
+                { id: "staff", label: "Staff", badge: 0 },
+            ] })));
+}
+// ═══════════════════════════════════════════════════════════════════════
+//  LOGIN
+// ═══════════════════════════════════════════════════════════════════════
+function Login({ onLogin, onClose }) {
+    const [email, setEmail] = useState("");
+    const [pw, setPw] = useState("");
+    const [show, setShow] = useState(false);
+    const [err, setErr] = useState("");
+    const [busy, setBusy] = useState(false);
+    const submit = () => {
+        setErr("");
+        if (!email.trim() || !pw) {
+            setErr("Enter your email and password.");
+            return;
+        }
+        setBusy(true);
+        setTimeout(() => {
+            const u = ACCOUNTS.find(a => a.email.toLowerCase() === email.trim().toLowerCase() && a.password === pw);
+            if (!u) {
+                setErr("Email or password is incorrect.");
+                setBusy(false);
+                return;
+            }
+            onLogin(u);
+        }, 450);
+    };
+    const fill = (a) => { setEmail(a.email); setPw(a.password); setErr(""); };
+    const roleColor = { customer: "#B8943E", worker: "#2D7A4F", admin: "#2563EB" };
+    const roleLabel = { customer: "Customer", worker: "Server", admin: "Admin" };
+    const input = {
+        background: "#12211A", border: "1.5px solid " + (err ? "#C0392B" : "#2A3F31"), borderRadius: 12,
+        padding: "14px 16px", color: "#EDEFEA", fontSize: 15, fontFamily: SANS, outline: "none",
+        width: "100%", boxSizing: "border-box",
+    };
+    return (React.createElement("div", { style: { position: "fixed", inset: 0, zIndex: 800, background: "#0C1611", overflowY: "auto", fontFamily: SANS } },
+        React.createElement("div", { style: { maxWidth: 440, margin: "0 auto", minHeight: "100%", display: "flex", flexDirection: "column" } },
+            React.createElement("div", { style: { background: T.brand, padding: "46px 30px 38px", textAlign: "center", position: "relative", overflow: "hidden" } },
+                [0, 1, 2, 3, 4, 5, 6].map(i => (React.createElement("div", { key: i, style: { position: "absolute", top: 0, bottom: 0, left: (8 + i * 14) + "%", width: 1, background: "rgba(255,255,255,0.03)" } }))),
+                React.createElement("button", { onClick: onClose, style: { position: "absolute", top: 16, right: 16, background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.2)", borderRadius: "50%", width: 32, height: 32, color: "#fff", fontSize: 17, cursor: "pointer", lineHeight: 1, fontFamily: SANS, zIndex: 2, display: "flex", alignItems: "center", justifyContent: "center" } }, "\u00D7"),
+                React.createElement("div", { style: { fontFamily: SERIF, fontSize: 42, fontWeight: 800, color: T.gold, marginBottom: 6, position: "relative", letterSpacing: "0.01em" } }, "\u26F3 MCG"),
+                React.createElement("div", { style: { fontSize: 11, color: "rgba(255,255,255,0.42)", letterSpacing: "0.18em", textTransform: "uppercase", position: "relative" } }, "On-Course Delivery")),
+            React.createElement("div", { style: { flex: 1, padding: "30px 24px 40px" } },
+                React.createElement("div", { style: { fontFamily: SERIF, fontSize: 23, fontWeight: 800, color: "#EDEFEA", marginBottom: 5 } }, "Sign in"),
+                React.createElement("div", { style: { fontSize: 13, color: "#6E8574", marginBottom: 26, lineHeight: 1.55 } }, "Your account determines which experience you see."),
+                React.createElement("label", { style: { fontSize: 12, color: "#6E8574", fontWeight: 600, display: "block", marginBottom: 6 } }, "Email"),
+                React.createElement("input", { style: { ...input, marginBottom: 14 }, type: "email", placeholder: "you@mcg.com", value: email, autoComplete: "email", onChange: e => { setEmail(e.target.value); setErr(""); }, onKeyDown: e => e.key === "Enter" && submit() }),
+                React.createElement("label", { style: { fontSize: 12, color: "#6E8574", fontWeight: 600, display: "block", marginBottom: 6 } }, "Password"),
+                React.createElement("div", { style: { position: "relative", marginBottom: err ? 8 : 20 } },
+                    React.createElement("input", { style: { ...input, paddingRight: 60 }, type: show ? "text" : "password", placeholder: "\u2022\u2022\u2022\u2022\u2022\u2022", value: pw, autoComplete: "current-password", onChange: e => { setPw(e.target.value); setErr(""); }, onKeyDown: e => e.key === "Enter" && submit() }),
+                    React.createElement("button", { onClick: () => setShow(s => !s), style: { position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", color: "#6E8574", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: SANS } }, show ? "Hide" : "Show")),
+                err && React.createElement("div", { style: { fontSize: 13, color: "#E05C5C", marginBottom: 16, fontWeight: 600 } }, err),
+                React.createElement("button", { onClick: submit, disabled: busy, style: { background: busy ? "rgba(184,148,62,0.5)" : T.gold, border: "none", borderRadius: 13, padding: "16px", width: "100%", color: "#fff", fontWeight: 800, fontSize: 16, cursor: busy ? "default" : "pointer", fontFamily: SANS, marginBottom: 28 } }, busy ? "Signing in…" : "Sign in"),
+                React.createElement("div", { style: { background: "#12211A", border: "1px solid #2A3F31", borderRadius: 14, padding: "16px 18px" } },
+                    React.createElement("div", { style: { fontSize: 11, color: "#6E8574", letterSpacing: "0.09em", textTransform: "uppercase", marginBottom: 14, fontWeight: 600 } }, "Demo accounts \u2014 tap to fill"),
+                    ACCOUNTS.map((a, i) => (React.createElement("div", { key: a.id, onClick: () => fill(a), style: { display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer",
+                            paddingBottom: i < ACCOUNTS.length - 1 ? 12 : 0, marginBottom: i < ACCOUNTS.length - 1 ? 12 : 0,
+                            borderBottom: i < ACCOUNTS.length - 1 ? "1px solid #2A3F31" : "none" } },
+                        React.createElement("div", null,
+                            React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 7, marginBottom: 3 } },
+                                React.createElement("span", { style: { fontSize: 9, fontWeight: 800, color: roleColor[a.role], background: roleColor[a.role] + "1F", border: "1px solid " + roleColor[a.role] + "44", padding: "2px 7px", borderRadius: 9, letterSpacing: "0.05em", textTransform: "uppercase" } }, roleLabel[a.role]),
+                                React.createElement("span", { style: { fontSize: 13, fontWeight: 700, color: "#EDEFEA" } }, a.name)),
+                            React.createElement("div", { style: { fontSize: 11, color: "#6E8574", fontFamily: "monospace" } },
+                                a.email,
+                                " \u00B7 ",
+                                a.password)),
+                        React.createElement("span", { style: { fontSize: 11, color: "#6E8574", background: "rgba(255,255,255,0.04)", border: "1px solid #2A3F31", borderRadius: 8, padding: "4px 10px", flexShrink: 0, marginLeft: 10 } }, "Fill"))))),
+                React.createElement("div", { style: { fontSize: 11, color: "#4E6154", textAlign: "center", marginTop: 18, lineHeight: 1.6 } },
+                    "All three accounts share one live database.",
+                    React.createElement("br", null),
+                    "Place an order as Alex, then sign in as Jordan to see it arrive."),
+                React.createElement("button", { onClick: onClose, style: { background: "transparent", border: "1px solid #2A3F31", borderRadius: 12, padding: "13px", width: "100%", color: "#6E8574", fontWeight: 600, fontSize: 13, cursor: "pointer", fontFamily: SANS, marginTop: 20 } }, "Keep browsing as guest")))));
+}
+// ═══════════════════════════════════════════════════════════════════════
+//  ROOT — shared store
+// ═══════════════════════════════════════════════════════════════════════
+function App() {
+    const [user, setUser] = useState(null);
+    const [menu, setMenu] = useState(SEED_MENU);
+    const [stock, setStock] = useState(SEED_STOCK);
+    const [orders, setOrders] = useState(SEED_ORDERS);
+    const [idLogs, setIdLogs] = useState([]);
+    const [toast, setToastState] = useState(null);
+    const [seq, setSeq] = useState(1043);
+    const [shiftMins, setShiftMins] = useState(97);
+    const [, forceTick] = useState(0);
+    // live clock for "Xm ago" + shift timer
+    useEffect(() => {
+        const t = setInterval(() => { forceTick(n => n + 1); setShiftMins(m => m + 1); }, 60000);
+        return () => clearInterval(t);
+    }, []);
+    const showToast = (msg, kind) => {
+        setToastState({ msg, kind: kind || "ok" });
+        setTimeout(() => setToastState(null), 2600);
+    };
+    const store = {
+        menu, stock, orders, idLogs, shiftMins,
+        toast: showToast,
+        placeOrder: ({ customer, customerId, hole, items, note }) => {
+            const id = "MCG-" + seq;
+            setSeq(s => s + 1);
+            const o = {
+                id, customer, customerId, hole, items, note,
+                placedAt: Date.now(), status: "new",
+                needsId: items.some(i => isAlc(i.name)),
+                idVerified: false, verifiedBy: null, tip: 0,
+            };
+            setOrders(p => [...p, o]);
+            // decrement stock
+            setStock(p => {
+                const n = { ...p };
+                items.forEach(i => { if (n[i.id])
+                    n[i.id] = { ...n[i.id], stock: Math.max(0, n[i.id].stock - i.qty) }; });
+                return n;
+            });
+            showToast("Order placed — sent to the server");
+            return o;
+        },
+        setStatus: (id, status) => setOrders(p => p.map(o => o.id === id ? { ...o, status } : o)),
+        verifyId: (id, by) => setOrders(p => p.map(o => o.id === id ? { ...o, idVerified: true, verifiedBy: by } : o)),
+        addTip: (id, amt) => setOrders(p => p.map(o => o.id === id ? { ...o, tip: (o.tip || 0) + amt } : o)),
+        logId: (orderId, username, dob, result, worker) => {
+            setIdLogs(p => [{ id: "LOG-" + Date.now(), orderId, username, dob, result, worker, at: Date.now() }, ...p]);
+        },
+        adjustStock: (id, d) => setStock(p => ({ ...p, [id]: { ...p[id], stock: Math.max(0, p[id].stock + d) } })),
+        toggleItem: (id) => setMenu(p => p.map(m => m.id === id ? { ...m, active: !m.active } : m)),
+        saveItem: (item) => setMenu(p => p.map(m => m.id === item.id ? item : m)),
+        removeItem: (id) => setMenu(p => p.filter(m => m.id !== id)),
+        addItem: (item) => {
+            const id = Math.max(...menu.map(m => m.id)) + 1;
+            setMenu(p => [...p, { ...item, id, active: true }]);
+            setStock(p => ({ ...p, [id]: { stock: 20, low: 5, unit: "units" } }));
+        },
+    };
+    const [loginOpen, setLoginOpen] = useState(false);
+    const openLogin = () => setLoginOpen(true);
+    const closeLogin = () => setLoginOpen(false);
+    const signOut = () => setUser(null);
+    const signIn = (u) => { setUser(u); setLoginOpen(false); showToast("Signed in as " + u.name); };
+    const props = { store, user, onSignIn: openLogin, onSignOut: signOut };
+    const role = user ? user.role : "customer"; // guests see the customer app
+    return (React.createElement(React.Fragment, null,
+        role === "customer" && React.createElement(CustomerApp, { ...props }),
+        role === "worker" && React.createElement(WorkerApp, { ...props }),
+        role === "admin" && React.createElement(AdminApp, { ...props }),
+        loginOpen && React.createElement(Login, { onLogin: signIn, onClose: closeLogin }),
+        React.createElement(Toast, { toast: toast })));
+}
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App, null));
+
+} catch(e){
+  var b=document.getElementById('boot');
+  if(b) b.innerHTML='<div class="lg">&#9971; MCG</div><div class="sm">'+(e&&e.message?e.message:e)+'</div>';
+}
+</script>
+</body>
+</html>
